@@ -1,6 +1,6 @@
 # Picker Wheel
 
-A static picker wheel with local saved items and JSON import/export. No application framework, build step, or backend is required.
+A static picker wheel with optional browser storage and JSON import/export. No application framework, build step, or backend is required.
 
 ## Run
 
@@ -11,7 +11,7 @@ npm ci
 npm start
 ```
 
-The local server listens at http://127.0.0.1:4173. Saved lists are local to the browser and origin, so opening the file directly and serving it over HTTP can use different storage.
+The local server listens at http://127.0.0.1:4173.
 
 For Docker:
 
@@ -20,6 +20,18 @@ docker compose up --build -d
 ```
 
 Open http://localhost:8080. The container runs unprivileged with a read-only filesystem.
+
+## Privacy
+
+The footer links to the [German](datenschutz.html) and [English](privacy.html) privacy policies. They cover self-hosting, access logs (IP address, browser type, and operating system) retained for seven days, and optional local list storage. Contact: info@enzmann.dev.
+
+The policy describes the deployment; it does not configure logging or enforce retention. Ensure the server, reverse proxy, and container logging match the stated fields and seven-day deletion period.
+
+## Remembering Lists
+
+Lists are not saved between visits by default. Check **Remember my list on this device** to save the current list and future edits in this browser. Uncheck it to delete the saved copy without changing the list on the open page. The app does not use cookies or send wheel items to a server.
+
+Saved lists are local to the browser and origin, so opening the file directly and serving it over HTTP can use different storage. Lists saved before the opt-in setting was introduced are not restored. You can remove old browser storage by clearing this site's data.
 
 ## Item Files
 

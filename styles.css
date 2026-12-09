@@ -29,10 +29,12 @@ body {
   text-align: center;
 }
 
+.privacy-notice {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+
 .site-footer a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   color: var(--muted);
   text-decoration: none;
   border-bottom: 1px solid transparent;
@@ -44,14 +46,22 @@ body {
   border-bottom-color: var(--accent);
 }
 
-.github-logo {
-  display: inline-block;
-  transition: transform 0.2s ease;
+.site-footer a + a { margin-left: 16px; }
+
+.privacy-page { justify-content: flex-start; }
+
+.privacy-content {
+  width: 100%;
+  max-width: 760px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 
-.site-footer a:hover .github-logo {
-  transform: translateY(-2px);
-}
+.privacy-content h1 { line-height: 1.2; }
+.privacy-content h2 { margin-top: 28px; line-height: 1.3; }
+.privacy-content a { color: var(--accent); }
+.privacy-languages { display: flex; gap: 16px; margin-bottom: 20px; }
+.privacy-languages a[aria-current="page"] { color: var(--text); }
 
 .app {
   display: flex;
@@ -225,7 +235,7 @@ button::-moz-focus-inner {
   cursor: pointer;
 }
 
-.item-row input[type="checkbox"] {
+.panel input[type="checkbox"] {
   width: 16px;
   height: 16px;
   accent-color: var(--accent);
@@ -290,6 +300,29 @@ button::-moz-focus-inner {
 }
 
 .io-row button:hover { background: #4a4b5c; }
+
+.remember-list {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.remember-list input {
+  margin: 1px 0 0;
+}
+
+.remember-list-help,
+.storage-error:not(:empty) {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.remember-list-help { color: var(--muted); }
+.storage-error { color: var(--accent); }
 
 .empty-hint {
   color: var(--muted);

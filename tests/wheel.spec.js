@@ -8,6 +8,95 @@ async function importItems(page, items) {
   });
 }
 
+test('shows a privacy notice in the footer', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.privacy-notice')).toHaveText(
+    `Wheel items are saved in this browser only if you turn on "Remember my list on this device." They aren't sent to a server. This site doesn't use cookies.`
+  );
+});
+
+test('switches between German and English privacy policies and returns to the wheel', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Datenschutz', exact: true }).click();
+  await expect(page).toHaveURL(/\/datenschutz\.html$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await expect(page.getByRole('heading', { name: 'Datenschutzerklärung', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'info@enzmann.dev', exact: true }))
+    .toHaveAttribute('href', 'mailto:info@enzmann.dev');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+  await page.getByRole('link', { name: 'English', exact: true }).click();
+  await expect(page).toHaveURL(/\/privacy\.html$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('heading', { name: 'Privacy Policy', exact: true })).toBeVisible();
+  await expect(page.getByText(/logs are deleted after 7 days/)).toBeVisible();
+  await expect(page.getByText(/does not use cookies, analytics, or advertising trackers/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'info@enzmann.dev', exact: true }))
+    .toHaveAttribute('href', 'mailto:info@enzmann.dev');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await page.getByRole('link', { name: 'Deutsch', exact: true }).click();
+  await expect(page).toHaveURL(/\/datenschutz\.html$/);
+  await page.getByRole('link', { name: 'Zurück zu Picker Wheel' }).click();
+  await expect(page.getByRole('button', { name: 'Spin', exact: true })).toBeVisible();
+});
+
+test('starts with remembering off and ignores lists saved before opt-in', async ({ page }) => {
+  await page.goto('/');
+  const remember = page.getByRole('checkbox', { name: 'Remember my list on this device' });
+  const labels = page.locator('.item-row label');
+  await expect(remember).not.toBeChecked();
+  await page.getByRole('textbox', { name: 'New item' }).fill('Tea');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(labels.last()).toHaveText('Tea');
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+
+  const legacy = JSON.stringify([{ name: 'Coffee', enabled: true }]);
+  await page.evaluate(value => localStorage.setItem('pickerWheelItems', value), legacy);
+  await page.reload();
+  await expect(remember).not.toBeChecked();
+  await expect(labels).toHaveCount(8);
+  await expect(labels.first()).toHaveText('Pizza');
+  expect(await page.evaluate(() => localStorage.getItem('pickerWheelItems'))).toBe(legacy);
+});
+
+test('remembers the current list until the user turns it off', async ({ page, context }) => {
+  await page.goto('/');
+  const remember = page.getByRole('checkbox', { name: 'Remember my list on this device' });
+  const labels = page.locator('.item-row label');
+  await importItems(page, [{ name: 'Tea', enabled: true }]);
+  await expect(labels).toHaveText(['Tea']);
+  await remember.check();
+
+  const otherTab = await context.newPage();
+  await otherTab.goto('/');
+  const otherRemember = otherTab.getByRole('checkbox', { name: 'Remember my list on this device' });
+  await expect(otherRemember).toBeChecked();
+  await expect(otherTab.locator('.item-row label')).toHaveText(['Tea']);
+
+  await remember.uncheck();
+  await expect(labels).toHaveText(['Tea']);
+  await expect(otherRemember).not.toBeChecked();
+  await importItems(otherTab, [{ name: 'Coffee', enabled: true }]);
+  await expect(otherTab.locator('.item-row label')).toHaveText(['Coffee']);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  await page.reload();
+  await expect(remember).not.toBeChecked();
+  await expect(labels).toHaveCount(8);
+});
+
+test('reports a storage failure without enabling remembering or losing the current list', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('Storage unavailable', 'QuotaExceededError'); };
+  });
+  await page.goto('/');
+  await importItems(page, [{ name: 'Tea', enabled: true }]);
+  const remember = page.getByRole('checkbox', { name: 'Remember my list on this device' });
+  await remember.click();
+  await expect(remember).not.toBeChecked();
+  await expect(page.getByRole('alert')).toHaveText('Could not save the list in this browser.');
+  await expect(page.locator('.item-row label')).toHaveText(['Tea']);
+});
+
 test('locks editing during a spin and lands on the announced winner', async ({ page }) => {
   await page.goto('/');
   await page.clock.install();
@@ -61,11 +150,14 @@ test('reduced motion skips spinning animation and confetti', async ({ page }) =>
 
 test('imports normalize names, persist, and round-trip through export', async ({ page }) => {
   await page.goto('/');
+  const remember = page.getByRole('checkbox', { name: 'Remember my list on this device' });
+  await remember.check();
   const items = [{ name: '  Tea  ', enabled: true }, { name: 'Coffee', enabled: false }];
   await importItems(page, items);
   await expect(page.getByRole('status')).toHaveText('Items imported.');
   await expect(page.locator('.item-row label')).toHaveText(['Tea', 'Coffee']);
   await page.reload();
+  await expect(remember).toBeChecked();
   await expect(page.locator('.item-row label')).toHaveText(['Tea', 'Coffee']);
   await expect(page.getByRole('checkbox', { name: 'Coffee' })).not.toBeChecked();
   const downloadPromise = page.waitForEvent('download');
@@ -126,11 +218,14 @@ test('pending imports lock spinning until the new list is ready', async ({ page 
   await expect(page.locator('.item-row label')).toHaveText(['Tea']);
 });
 
-test('invalid stored data falls back to defaults', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('pickerWheelItems', JSON.stringify([{ name: ' ', enabled: true }]));
-  });
+test('invalid remembered data reports an error and falls back to defaults', async ({ page }) => {
   await page.goto('/');
+  await page.getByRole('checkbox', { name: 'Remember my list on this device' }).check();
+  await page.evaluate(() => {
+    localStorage.setItem('pickerWheelRememberedItems', JSON.stringify([{ name: ' ', enabled: true }]));
+  });
+  await page.reload();
+  await expect(page.getByRole('alert')).toHaveText('Could not load the saved list. Showing the default list.');
   await expect(page.locator('.item-row')).toHaveCount(8);
   await expect(page.locator('.item-row label').first()).toHaveText('Pizza');
 });

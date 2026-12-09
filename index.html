@@ -33,14 +33,20 @@
         <button id="importBtn" type="button">Import</button>
         <input type="file" id="importFileInput" accept="application/json,.json" hidden>
       </div>
+      <label class="remember-list">
+        <input type="checkbox" id="rememberItems" autocomplete="off" aria-describedby="rememberItemsHelp">
+        Remember my list on this device
+      </label>
+      <p class="remember-list-help" id="rememberItemsHelp">Keeps your list in this browser between visits. Uncheck to delete the saved copy.</p>
+      <div class="storage-error" id="storageError" role="alert"></div>
     </div>
   </div>
 
   <footer class="site-footer">
-    <a href="https://github.com/MarcNME/picker-wheel" target="_blank" rel="noopener noreferrer">
-      <img src="https://github.githubassets.com/favicons/favicon-dark.svg" alt="GitHub" class="github-logo" width="16" height="16">
-      Source code
-    </a>
+    <a href="https://github.com/MarcNME/picker-wheel" target="_blank" rel="noopener noreferrer">Source code (GitHub)</a>
+    <a href="privacy.html" lang="en">Privacy policy</a>
+    <a href="datenschutz.html" lang="de">Datenschutz</a>
+    <p class="privacy-notice">Wheel items are saved in this browser only if you turn on "Remember my list on this device." They aren't sent to a server. This site doesn't use cookies.</p>
   </footer>
 
   <dialog class="win-overlay" id="winOverlay" aria-labelledby="winTitle" aria-describedby="winName">

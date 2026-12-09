@@ -1,7 +1,8 @@
 (function () {
   const COLORS = ['#ff6b6b', '#feca57', '#1dd1a1', '#54a0ff', '#5f27cd', '#ff9ff3', '#00d2d3', '#f368e0', '#ff9f43', '#48dbfb'];
 
-  const ITEMS_STORAGE_KEY = 'pickerWheelItems';
+  const ITEMS_STORAGE_KEY = 'pickerWheelRememberedItems';
+  const LEGACY_ITEMS_STORAGE_KEY = 'pickerWheelItems';
   const MAX_ITEMS = 100;
   const MAX_NAME_LENGTH = 40;
   const MAX_FILE_BYTES = 64 * 1024;
@@ -31,31 +32,50 @@
     });
   }
 
-  function loadItems() {
-    let raw = null;
+  let items = DEFAULT_ITEMS.map(it => ({ ...it }));
+  let shouldSaveItems = false;
+
+  function setRememberItems(enabled) {
+    shouldSaveItems = enabled;
+    rememberItemsInput.checked = enabled;
+  }
+
+  function restoreRememberedItems() {
+    let raw;
     try {
       raw = localStorage.getItem(ITEMS_STORAGE_KEY);
-    } catch (e) {
-      // storage can be unavailable (private mode / blocked cookies)
+    } catch (error) {
+      console.warn('Could not check for a remembered wheel list.', error);
+      return;
     }
-    if (!raw || raw.length > MAX_FILE_BYTES) return DEFAULT_ITEMS.map(it => ({ ...it }));
+    setRememberItems(raw !== null);
+    if (raw === null) return;
     try {
-      return normalizeItems(JSON.parse(raw));
-    } catch (e) {
-      // fall through to defaults on malformed stored data
+      if (raw.length > MAX_FILE_BYTES) throw new Error('Saved list exceeds 64 KiB.');
+      items = normalizeItems(JSON.parse(raw));
+    } catch (error) {
+      storageErrorEl.textContent = 'Could not load the saved list. Showing the default list.';
     }
-    return DEFAULT_ITEMS.map(it => ({ ...it }));
+  }
+
+  function storeItems() {
+    localStorage.setItem(ITEMS_STORAGE_KEY, JSON.stringify(items));
   }
 
   function saveItems() {
+    if (!shouldSaveItems) return;
     try {
-      localStorage.setItem(ITEMS_STORAGE_KEY, JSON.stringify(items));
-    } catch (e) {
-      // ignore quota/permission errors; wheel still works for this session
+      // Don't recreate a list that was deleted in another tab.
+      if (localStorage.getItem(ITEMS_STORAGE_KEY) === null) {
+        setRememberItems(false);
+      } else {
+        storeItems();
+      }
+      storageErrorEl.textContent = '';
+    } catch (error) {
+      storageErrorEl.textContent = 'Could not save the updated list in this browser.';
     }
   }
-
-  let items = loadItems();
 
   const canvas = document.getElementById('wheel');
   const ctx = canvas.getContext('2d');
@@ -65,6 +85,8 @@
   const exportBtn = document.getElementById('exportBtn');
   const importBtn = document.getElementById('importBtn');
   const importFileInput = document.getElementById('importFileInput');
+  const rememberItemsInput = document.getElementById('rememberItems');
+  const storageErrorEl = document.getElementById('storageError');
   const spinBtn = document.getElementById('spinBtn');
   const resultEl = document.getElementById('result');
   const winOverlay = document.getElementById('winOverlay');
@@ -348,6 +370,34 @@
     importFileInput.value = '';
   });
 
+  rememberItemsInput.addEventListener('change', () => {
+    const enabled = rememberItemsInput.checked;
+    shouldSaveItems = false;
+    try {
+      if (enabled) {
+        storeItems();
+      } else {
+        localStorage.removeItem(LEGACY_ITEMS_STORAGE_KEY);
+        localStorage.removeItem(ITEMS_STORAGE_KEY);
+      }
+      setRememberItems(enabled);
+      storageErrorEl.textContent = '';
+    } catch (error) {
+      rememberItemsInput.checked = !enabled;
+      storageErrorEl.textContent = enabled
+        ? 'Could not save the list in this browser.'
+        : "Could not delete the saved list. New changes won't be saved. Try again or clear this site's browser data.";
+    }
+  });
+
+  window.addEventListener('storage', event => {
+    if (rememberItemsInput.checked && event.newValue === null
+      && (event.key === ITEMS_STORAGE_KEY || event.key === null) && event.storageArea === localStorage) {
+      setRememberItems(false);
+      storageErrorEl.textContent = '';
+    }
+  });
+
   function spin() {
     if (spinning || importing) return;
     const active = enabledItems();
@@ -411,6 +461,7 @@
 
   spinBtn.addEventListener('click', spin);
 
+  restoreRememberedItems();
   renderItemList();
   drawWheel();
   new ResizeObserver(drawWheel).observe(canvas);

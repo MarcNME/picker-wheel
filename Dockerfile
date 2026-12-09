@@ -16,7 +16,7 @@ RUN printf '%s\n' \
 	'    location ~ /\. { deny all; }' \
 	'}' > /etc/nginx/conf.d/default.conf
 
-COPY --chown=nginx:nginx index.html script.js styles.css favicon.svg /usr/share/nginx/html/
+COPY --chown=nginx:nginx index.html datenschutz.html privacy.html script.js styles.css favicon.svg /usr/share/nginx/html/
 
 USER nginx
 EXPOSE 8080
