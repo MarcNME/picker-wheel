@@ -1,5 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
+
 async function importItems(page, items) {
   await page.locator('#importFileInput').setInputFiles({
     name: 'items.json',
@@ -295,6 +297,35 @@ test('item count limit also applies to manual additions', async ({ page }) => {
   await page.locator('#addBtn').click();
   await expect(page.getByRole('status')).toContainText('at most 100');
   await expect(page.locator('.item-row')).toHaveCount(100);
+});
+
+test('item list uses the panel space and remains scrollable', async ({ page }) => {
+  for (const viewport of [{ width: 1440, height: 1000 }, { width: 320, height: 640 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await importItems(page, Array.from({ length: 30 }, (_, index) => ({ name: `Item ${index}`, enabled: true })));
+    await expect(page.locator('.item-row')).toHaveCount(30);
+    const layout = await page.locator('.panel').evaluate(panel => {
+      const list = panel.querySelector('.item-list');
+      const help = panel.querySelector('.remember-list-help');
+      return {
+        listHeight: list.clientHeight,
+        scrollable: list.scrollHeight > list.clientHeight,
+        scrollbarWidth: list.offsetWidth - list.clientWidth,
+        bottomSpace: panel.getBoundingClientRect().bottom - help.getBoundingClientRect().bottom
+      };
+    });
+    expect(layout.scrollable).toBe(true);
+    expect(layout.scrollbarWidth).toBeGreaterThan(0);
+    expect(layout.bottomSpace).toBeLessThan(25);
+    if (viewport.width === 1440) expect(layout.listHeight).toBeGreaterThan(420);
+    await page.locator('.item-row').last().scrollIntoViewIfNeeded();
+    await expect(page.locator('.item-row').last()).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+    await importItems(page, [{ name: 'Only item', enabled: true }]);
+    await expect(page.locator('.item-row')).toHaveCount(1);
+    expect(await page.locator('.item-list').evaluate(list => list.offsetWidth - list.clientWidth)).toBe(0);
+  }
 });
 
 test('renders a nonblank wheel and a contained winner', async ({ page }, testInfo) => {

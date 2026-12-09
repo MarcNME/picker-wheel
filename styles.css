@@ -186,6 +186,7 @@ button::-moz-focus-inner {
   width: 300px;
   max-width: 100%;
   min-width: 0;
+  max-height: max(420px, calc(min(640px, 70vh, 100vw - 48px) + 110px));
 }
 
 .panel h2 {
@@ -202,10 +203,31 @@ button::-moz-focus-inner {
   gap: 8px;
   flex: 1;
   min-height: 120px;
-  max-height: 420px;
   overflow-y: auto;
   margin-bottom: 14px;
   padding-right: 4px;
+}
+
+.item-list::-webkit-scrollbar {
+  width: 10px;
+}
+
+.item-list::-webkit-scrollbar-track {
+  background: var(--bg);
+  border-radius: 8px;
+}
+
+.item-list::-webkit-scrollbar-thumb {
+  background: var(--muted);
+  border: 2px solid var(--bg);
+  border-radius: 8px;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .item-list {
+    scrollbar-width: thin;
+    scrollbar-color: var(--muted) var(--bg);
+  }
 }
 
 .item-row {
